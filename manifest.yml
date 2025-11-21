@@ -1,0 +1,10 @@
+---
+applications:
+  - name: xsuaa-flask-demo
+    memory: 256M
+    buildpacks:
+      - python_buildpack
+    command: python app.py
+    services:
+      # XSUAA service instance in BTP subaccount
+      - xsuaa-srv 

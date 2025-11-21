@@ -1,6 +1,34 @@
-from flask import Flask, render_template, url_for
+from flask import Flask, render_template, url_for, jsonify, request
+import os, json, requests
+from jose import jwt
+
 
 app = Flask(__name__)
+
+######## Reading credentials from BTP
+
+vcap_services = json.loads(os.getenv('VCAP_SERVICES', '{}'))
+xsuaa_credentials = vcap_services.get('xsuaa', [{}])[0].get('credentials', {})
+
+
+# NOTE: 🤔 Belongs to IMT Dev Canary dev space
+# service instance = xsuaa-srv (created only to this)
+
+#-------- To read dynamically from service bindings-------------
+# client_id = xsuaa_credentials.get('clientid')
+# client_secret = xsuaa_credentials.get('clientsecret')
+# token_url = xsuaa_credentials.get('url', '') + '/oauth/token'
+# verification_key = xsuaa_credentials.get('verificationkey')
+
+
+#-------- Credentials for local dev, better to read via .env file -------------
+client_id = "sb-na-2ef7457e-9627-461c-8ce2-4e7a4de7683b!t18479"
+client_secret = "1f0b68ad-1e59-437e-ad48-abec71270a9a$jKKvAsnk7ME1RsnkPQnWkdSfE4SGy0QqHSqXrHWeYyY="
+token_url = "https://imt.authentication.sap.hana.ondemand.com"
+verification_key = "-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmsDnCrK72lxAUaEnC1lHfxEEZmuFjpKjb0Vn4DQrkX7HeBP9jmuAf0tYb3+dpw7d4JH3CMLTzRUEb8rAdTR7LMsevH94KVOIvJH2tteFVWykhERFs7kUotiGFXp/9IEpPB3j/s82ccArXGpJVVG/iCYR/zq8X7fAZGLZsVUKXoGdrXO0KlkDPdrLgWRBQubuX9z4uIbMh83CY1lXQM3qa1MiSOP3zZ7OyHbz0g4nzegB3GTS3VAYA3vRP3KU5LG65Nt1PlS4GFDZY/hNn3Fz0oFq5E+MXPm8lvWzXDQvisfwtxniJqRImA/fFiPG8yN8XA1/1wcNhiGQfDTRysfYzQIDAQAB-----END PUBLIC KEY-----"
+
+########################################
+
 
 alphabet_data = {
     'A': {'word': 'Apple', 'image': 'A.png'},
@@ -44,5 +72,57 @@ def show_alphabet(letter):
     image_url = url_for('static', filename=f'images/{data["image"]}')
     return render_template('alphabet.html', letter=letter.upper(), data=data, image_url=image_url)
 
+# Endpoint to get the authToken for a user
+@app.route('/token')
+def get_token():
+
+    try:
+        response = requests.post(f'{token_url}/oauth/token', data = {
+            'grant_type': 'client_credentials'
+        }, auth=(client_id, client_secret))
+        
+        if response.status_code == 200:
+            return jsonify(response.json(), 200)
+        else:
+            return jsonify({
+                'error': 'Unable to get token',
+                'status_code': response.status_code,
+                'details': response.text
+            }), response.status_code
+    except Exception as e:
+        return jsonify({
+            'error': str(e)
+        }), 500
+
+# To showcase how to validate the user requests based on the available token
+@app.route('/validate')
+def validate_token():
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    if not token:
+        return jsonify({"error": "No token provided"}), 401
+
+    # Fetch JWKS from XSUAA
+    jwks_url = token_url + '/token_keys'
+    jwks = requests.get(jwks_url).json()
+
+    # Get header from token
+    header = jwt.get_unverified_header(token)
+    kid = header['kid']
+
+    claims = jwt.get_unverified_claims(token)
+
+    # Find matching key in JWKS
+    key = next(k for k in jwks['keys'] if k['kid'] == kid)
+
+    # Decode JWT using JWK
+    decoded = jwt.decode(token, key, algorithms=['RS256'], audience=claims['aud'][0])
+    return decoded
+
+
+
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(
+        debug=True,
+        port = os.getenv('PORT', 8080),
+        host='0.0.0.0'
+    )

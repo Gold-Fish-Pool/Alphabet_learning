@@ -1,0 +1,26 @@
+{
+  "xsappname": "xsuaa-flask-demo",
+  "tenant-mode": "dedicated",
+  "scopes": [
+    {
+      "name": "uaa.user",
+      "description": "UAA default scope"
+    },
+    {
+      "name": "$XSAPPNAME.read",
+      "description": "Read access"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "TOKEN_EXCHANGE",
+      "description": "UAA Token Exchange",
+      "scope-references": ["uaa.user"]
+    },
+    {
+      "name": "Viewer",
+      "description": "Can view data",
+      "scope-references": ["$XSAPPNAME.read"]
+    }
+  ]
+}
