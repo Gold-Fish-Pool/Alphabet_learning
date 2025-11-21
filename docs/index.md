@@ -11,7 +11,7 @@ Step1: To create a virtual runtime environment (one time)
 Step2: Activate the Virtual environment
  
  * windows
-`.\venv\bin\activate`
+`.\venv\Scripts\activate`
 
 * non windows
 `source venv/bin/activate`

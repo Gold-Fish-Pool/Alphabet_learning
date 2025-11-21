@@ -1,5 +1,5 @@
 {
-  "xsappname": "xsuaa-flask-demo",
+  "xsappname": "xsuaa-srv",
   "tenant-mode": "dedicated",
   "scopes": [
     {
