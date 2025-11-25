@@ -1,0 +1,5 @@
+node_modules
+approuter/node_modules
+__*
+.env
+venv
